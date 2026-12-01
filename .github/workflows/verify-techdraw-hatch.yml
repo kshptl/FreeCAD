@@ -31,7 +31,10 @@ jobs:
           fetch-depth: 20
           persist-credentials: false
       - name: Install FreeCAD build dependencies
-        run: ./package/ubuntu/install-apt-packages.sh
+        run: |
+          ./package/ubuntu/install-apt-packages.sh
+          sudo apt-get install -y --no-install-recommends qt6-svg-plugins python3-pyside6.qttest
+          python3 -c "from PySide6 import QtTest"
       - uses: jwlawson/actions-setup-cmake@0d6a7d60b009d01c9e7523be22153ff8f19460d3
         with:
           cmake-version: '4.2.3'
