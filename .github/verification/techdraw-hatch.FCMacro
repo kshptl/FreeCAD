@@ -8,7 +8,7 @@ from PySide6 import QtCore, QtGui, QtTest, QtWidgets
 folder = Path(os.environ["HATCH_TEST_DIR"])
 case = os.environ["HATCH_CASE"]
 expected = 0.01 if case == "after" else 1.0
-main = Gui.getMainWindow()
+main = None
 doc = None
 
 
@@ -50,17 +50,37 @@ def screenshot():
         close_test()
 
 
-def check():
-    global doc
+def edit_hatch():
     try:
+        Gui.Selection.addSelection(doc.Name, "View", "Face1")
+        selection = Gui.Selection.getSelectionEx()
+        assert selection and selection[0].SubElementNames
+        Gui.runCommand("TechDraw_GeometricHatch")
+        assert doc.getObject("GeomHatch") is not None
+        QtCore.QTimer.singleShot(800, check)
+    except Exception:
+        traceback.print_exc()
+        close_test()
+
+
+def start():
+    global doc, main
+    try:
+        main = Gui.getMainWindow()
         main.resize(1280, 880)
         Gui.activateWorkbench("TechDrawWorkbench")
         doc = App.openDocument(str(folder / "hatch-repro.FCStd"))
         doc.recompute()
         doc.Page.ViewObject.show()
-        Gui.Selection.addSelection(doc.Name, "View", "Face1")
-        Gui.runCommand("TechDraw_GeometricHatch")
-        Gui.updateGui()
+        QtCore.QTimer.singleShot(1200, edit_hatch)
+    except Exception:
+        traceback.print_exc()
+        close_test()
+
+
+def check():
+    global doc
+    try:
         scale = scale_editor()
         assert math.isclose(enter(scale, "0.01"), expected)
         if case == "after":
@@ -86,4 +106,4 @@ def check():
         close_test()
 
 
-QtCore.QTimer.singleShot(750, check)
+QtCore.QTimer.singleShot(750, start)
