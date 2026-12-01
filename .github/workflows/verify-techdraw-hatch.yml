@@ -17,7 +17,7 @@ jobs:
       CXX: /usr/bin/g++
       QT_SCALE_FACTOR: '1'
       LANG: C.UTF-8
-      HATCH_TEST_DIR: ${{ runner.temp }}/hatch-evidence
+      HATCH_TEST_DIR: ${{ github.workspace }}/hatch-evidence
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
