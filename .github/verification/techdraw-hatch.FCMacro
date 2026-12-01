@@ -1,0 +1,89 @@
+from pathlib import Path
+import math
+import os
+import traceback
+
+from PySide6 import QtCore, QtGui, QtTest, QtWidgets
+
+folder = Path(os.environ["HATCH_TEST_DIR"])
+case = os.environ["HATCH_CASE"]
+expected = 0.01 if case == "after" else 1.0
+main = Gui.getMainWindow()
+doc = None
+
+
+def scale_editor():
+    return next(
+        widget for widget in main.findChildren(QtWidgets.QAbstractSpinBox, "sbScale")
+        if widget.isVisible()
+    )
+
+
+def enter(scale, value):
+    editor = scale.findChild(QtWidgets.QLineEdit)
+    editor.selectAll()
+    QtTest.QTest.keyClicks(editor, value)
+    event = QtGui.QFocusEvent(QtCore.QEvent.Type.FocusOut)
+    QtWidgets.QApplication.sendEvent(scale, event)
+    Gui.updateGui()
+    print(f"{case}: entered {value}, stored {doc.GeomHatch.ScalePattern}", flush=True)
+    return doc.GeomHatch.ScalePattern
+
+
+def close_test():
+    if doc:
+        App.closeDocument(doc.Name)
+    QtWidgets.QApplication.instance().quit()
+
+
+def screenshot():
+    try:
+        scale = scale_editor()
+        assert math.isclose(float(scale.findChild(QtWidgets.QLineEdit).text()), expected)
+        assert main.grab().save(str(folder / f"{case}.png"))
+        (folder / f"{case}.txt").write_text(
+            f"{case}: scale {expected:g} after entering 0.01, saving, and reopening\n"
+        )
+    except Exception:
+        traceback.print_exc()
+    finally:
+        close_test()
+
+
+def check():
+    global doc
+    try:
+        main.resize(1280, 880)
+        Gui.activateWorkbench("TechDrawWorkbench")
+        doc = App.openDocument(str(folder / "hatch-repro.FCStd"))
+        doc.recompute()
+        doc.Page.ViewObject.show()
+        Gui.Selection.addSelection(doc.Name, "View", "Face1")
+        Gui.runCommand("TechDraw_GeometricHatch")
+        Gui.updateGui()
+        scale = scale_editor()
+        assert math.isclose(enter(scale, "0.01"), expected)
+        if case == "after":
+            assert math.isclose(enter(scale, "0"), 0.01)
+            assert math.isclose(enter(scale, "1.25"), 1.25)
+        assert math.isclose(enter(scale, str(expected)), expected)
+        button_box = next(
+            widget for widget in main.findChildren(QtWidgets.QDialogButtonBox)
+            if widget.isVisible() and widget.button(QtWidgets.QDialogButtonBox.StandardButton.Ok)
+        )
+        button_box.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).click()
+        Gui.updateGui()
+        target = folder / f"{case}.FCStd"
+        doc.saveAs(str(target))
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(str(target))
+        assert math.isclose(doc.GeomHatch.ScalePattern, expected)
+        doc.Page.ViewObject.show()
+        Gui.activeDocument().setEdit(doc.GeomHatch.Name)
+        QtCore.QTimer.singleShot(1200, screenshot)
+    except Exception:
+        traceback.print_exc()
+        close_test()
+
+
+QtCore.QTimer.singleShot(750, check)
